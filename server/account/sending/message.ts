@@ -69,7 +69,7 @@ export async function buildMessage(ctx: StoreCtx, send: SendContext, recipient: 
   const tracked = deliveryId !== null && send.campaign.sendFormat !== 'plain'
   if (tracked && send.tracking.clicks) for (const link of send.links) wrapped.set(link.url, publicUrl(ctx, `/t/c/${await signToken(ctx, 'c', [deliveryId, link.id])}`))
   const openPixel = tracked && send.tracking.opens ? publicUrl(ctx, `/t/o/${await signToken(ctx, 'o', [deliveryId])}`) : undefined
-  const keep = send.row.kind === 'keep' ? publicUrl(ctx, `/keep/${await signToken(ctx, 'k', [contact.id, keepIssuedAt(ctx, campaignId, contact.id)])}`) : ''
+  const keep = !test && send.row.kind === 'keep' ? publicUrl(ctx, `/keep/${await signToken(ctx, 'k', [contact.id, keepIssuedAt(ctx, campaignId, contact.id)])}`) : ''
   const campaign = keep ? { ...send.campaign, source: send.campaign.source.replaceAll('{{keep_url}}', keep) } : send.campaign
   // Set only for a test send of a transactional welcome email. Campaigns and sequence steps always get undefined.
   const transactional = transactionalWelcome(send.row.kind, send.newsletter)
@@ -79,12 +79,13 @@ export async function buildMessage(ctx: StoreCtx, send: SendContext, recipient: 
     from: send.sender.from, to: contact.email, replyTo: send.sender.replyTo,
     subject: subjectPrefix + rendered.subject, html: rendered.html, text: rendered.text, ...(rendered.textOnly ? { textOnly: true } : {}),
     headers: {
-      ...rendered.headers,
+      ...(test ? {} : rendered.headers),
       ...(test || transactional?.headers === false ? {} : { 'List-Unsubscribe': `<mailto:${send.unsubscribeMailbox}?subject=unsubscribe>, <${unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }),
       'Feedback-ID': `${campaignId}:${send.row.newsletter_id}:${accountId}:mailcorgi`,
       'X-MC-Account': accountId,
       ...(deliveryId !== null ? { 'X-MC-Delivery': String(deliveryId) } : {}),
     },
+    ...(test ? { safeDiagnostics: true } : {}),
     meta: { accountId, deliveryId: deliveryId === null ? null : String(deliveryId), kind: 'campaign' },
     idempotencyKey: deliveryId === null ? `test:${campaignId}:${newId('out')}` : `${accountId}:${campaignId}:${deliveryId}`,
   }
