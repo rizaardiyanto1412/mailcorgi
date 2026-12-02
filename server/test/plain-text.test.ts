@@ -151,7 +151,7 @@ test('a plain campaign goes out untracked with the html headers, and its test se
   assert.deepEqual(await owner.action('campaigns.sendTest', { campaignId: plain.id, to: ['tester@example.com'] }), { sent: ['tester@example.com'], failed: [] })
   const testMail = campaignMail().at(-1)!
   assert.equal(testMail.subject, '[Test] A note')
-  assert.match(testMail.text, /^Hello reader, this is the issue\.\n\nLink 1 \(https:\/\/example\.com\/a\)\n\n--\nUnsubscribe: http:\/\/app\.example\.com\/test-email\/[\w.-]+$/)
+  assert.match(testMail.text, /^Hello reader, this is the issue\.\n\nLink 1 \(https:\/\/example\.com\/a\)\n\n--\nUnsubscribe: http:\/\/app\.example\.com\/test-email\/#[-\w.]+$/)
   assertNoTheme(testMail.text)
   assertNoTheme(testMail.html)
 

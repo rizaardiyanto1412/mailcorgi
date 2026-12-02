@@ -646,9 +646,13 @@ changing the subscription, POST accepts its explicit form submission or RFC 8058
 preferences page (also under `/u/`, picked by token purpose), `/keep/<token>`. Tokens are
 HMAC-signed with the account's token key. Test emails use separate 24-hour links scoped to their
 campaign revision and one action: preview the unlisted web version, open test preferences, or
-simulate unsubscribe. Test unsubscribe never changes a subscriber, even through the demo one-click
-header. Anyone holding a test link can use it until it expires or the revision changes; it doesn't
-identify or authenticate the recipient. Opens and clicks from link scanners are left out: known
+simulate unsubscribe. A fixed landing page removes the fragment from browser history and exchanges
+it in a bounded same-origin POST body; the capability is never part of the HTTP request target.
+Without JavaScript or the original fragment the link can't open. The preview doesn't load images
+or activate links, and the unsubscribe demo makes no writes. Test mail has no List-Unsubscribe
+headers. Anyone holding a test link can use it until it expires or the revision changes; it doesn't
+identify or authenticate the recipient. Verify route-scoped body logging before enabling the exchange
+in a deployment. Opens and clicks from link scanners are left out: known
 scanner user agents, opens within 2 seconds and clicks within 3 seconds of the send (neither platform
 can detect data-center IPs), and every link of an issue clicked within 10 seconds (undone). Opens
 through recognized privacy proxies (Apple Mail, Google image proxy) are flagged. Provider webhooks (SES via SNS,

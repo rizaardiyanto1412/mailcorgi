@@ -17,7 +17,7 @@ import { accountIdOfToken, isAccountId, parseApiKey, parseNewsletterKey, parseOA
 import { CLIENT_IP_HEADER, errorResponse, withSecurityHeaders } from '../core/http.ts'
 import type { SessionInfo, SiteRow } from '../control/rpc.ts'
 import { accountRegistry } from '../account/modules.ts'
-import { TEST_EMAIL_PATH } from '../account/tracking/test-links.ts'
+import { readTestEmailToken, testEmailError, testEmailLanding, testEmailResponse, TEST_EMAIL_EXCHANGE, TEST_EMAIL_PATH, TEST_EMAIL_TYPE } from '../account/tracking/test-links.ts'
 import { isSendDetailPath, markdown, privateNoStore } from '../api/index.ts'
 import { controlRegistry } from '../control/modules.ts'
 import { HSTS_VALUE, wantsHsts } from './assets.ts'
@@ -51,7 +51,7 @@ export interface Edge {
 }
 
 const CONTROL_PREFIXES = ['/api/auth/', '/api/control/', '/api/billing/', '/api/admin/']
-const TOKEN_PREFIXES = ['/t/o/', '/t/c/', '/u/', '/confirm/', '/keep/', TEST_EMAIL_PATH]
+const TOKEN_PREFIXES = ['/t/o/', '/t/c/', '/u/', '/confirm/', '/keep/']
 
 const json = (body: unknown, status = 200) => Response.json(body, { status })
 /** CORS for OAuth discovery and the token, registration and revocation endpoints. Bearer tokens only, no cookies. */
@@ -127,6 +127,31 @@ export function createEdge(deps: EdgeDeps): Edge {
     return deps.storeFetch(ref, new Request(request, { headers }))
   }
 
+  async function handleTestEmail(request: Request, url: URL): Promise<Response> {
+    try {
+      const path = url.pathname
+      if (url.href !== url.origin + path || (path !== TEST_EMAIL_PATH && path !== TEST_EMAIL_EXCHANGE)) return testEmailError(404)
+      const host = appHost(deps.config) || (learnedHost ||= await deps.stores.control.resolveAppHost({}))
+      if (!host || url.host.toLowerCase() !== host) return testEmailError(404)
+      if (path === TEST_EMAIL_PATH) return await testEmailLanding(request.method)
+      if (request.method !== 'POST') return testEmailError(405, 'POST')
+      const site = request.headers.get('Sec-Fetch-Site')
+      if (request.headers.get('Origin') !== publicOrigin(deps.config, url) || (site !== null && site !== 'same-origin')) return testEmailError(403)
+      const input = await readTestEmailToken(request)
+      if (input instanceof Response) return input
+      const target = new Request('https://account.invalid' + TEST_EMAIL_EXCHANGE, {
+        method: 'POST',
+        headers: { 'Content-Type': TEST_EMAIL_TYPE },
+        body: input.token,
+      })
+      const answer = await forward({ kind: 'account', accountId: input.accountId }, target, new Headers(target.headers))
+      if (answer.status !== 200) return testEmailError(answer.status === 404 ? 404 : 500)
+      return testEmailResponse(answer.body)
+    } catch {
+      return testEmailError(500)
+    }
+  }
+
   const sessionActor = (info: SessionInfo, accountId: string | null): Actor => {
     const account = accountId ? info.accounts.find((a) => a.id === accountId) : null
     return { userId: info.user.id, email: info.user.email, owner: account?.owner ?? false, grants: account?.grants ?? {}, access: 'full', via: 'web', installAdmin: info.user.isInstallAdmin }
@@ -182,6 +207,7 @@ export function createEdge(deps: EdgeDeps): Edge {
   async function handle(request: Request, peer: string | null): Promise<Response> {
     const url = new URL(request.url)
     const path = url.pathname
+    if (path === '/test-email' || path.startsWith(TEST_EMAIL_PATH)) return handleTestEmail(request, url)
     const headers = stripHeaders(request)
     if (deps.trustsProxy && !deps.trustsProxy(peer)) for (const name of ['x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-host', 'x-real-ip']) headers.delete(name)
     const ip = deps.clientIp?.(request, peer) ?? ''

@@ -200,7 +200,7 @@ export const sendingModule = {
           for (const to of recipients) {
             const message = await buildMessage(ctx, send, { deliveryId: null, contact: { id: 'test', email: to, name: actor.email === to ? 'You' : '', fields: '{}' } }, '[Test] ')
             let result: Awaited<ReturnType<typeof provider.send>>
-            try { result = await provider.send(message) } catch (err) { result = { ok: false, kind: 'unknown', message: err instanceof Error ? err.message : String(err) } }
+            try { result = await provider.send(message) } catch { result = { ok: false, kind: 'unknown', message: 'The test email provider did not confirm delivery.' } }
             if (result.ok) {
               sent.push(to)
               countEmails(ctx, 1)
