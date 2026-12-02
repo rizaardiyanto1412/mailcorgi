@@ -17,6 +17,7 @@ import { accountIdOfToken, isAccountId, parseApiKey, parseNewsletterKey, parseOA
 import { CLIENT_IP_HEADER, errorResponse, withSecurityHeaders } from '../core/http.ts'
 import type { SessionInfo, SiteRow } from '../control/rpc.ts'
 import { accountRegistry } from '../account/modules.ts'
+import { TEST_EMAIL_PATH } from '../account/tracking/test-links.ts'
 import { isSendDetailPath, markdown, privateNoStore } from '../api/index.ts'
 import { controlRegistry } from '../control/modules.ts'
 import { HSTS_VALUE, wantsHsts } from './assets.ts'
@@ -50,7 +51,7 @@ export interface Edge {
 }
 
 const CONTROL_PREFIXES = ['/api/auth/', '/api/control/', '/api/billing/', '/api/admin/']
-const TOKEN_PREFIXES = ['/t/o/', '/t/c/', '/u/', '/confirm/', '/keep/']
+const TOKEN_PREFIXES = ['/t/o/', '/t/c/', '/u/', '/confirm/', '/keep/', TEST_EMAIL_PATH]
 
 const json = (body: unknown, status = 200) => Response.json(body, { status })
 /** CORS for OAuth discovery and the token, registration and revocation endpoints. Bearer tokens only, no cookies. */

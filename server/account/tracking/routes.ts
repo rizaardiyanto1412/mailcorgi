@@ -1,4 +1,5 @@
 import type { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import type { StoreCtx } from '../../core/store.ts'
 import type { StoreEnv } from '../../core/http.ts'
 import { clientIp, jsonNotFound } from '../../core/http.ts'
@@ -6,7 +7,7 @@ import { allowRate } from '../../core/ratelimit.ts'
 import { safeUrl } from '../render/index.ts'
 import { deliveryById, recordClick, recordOpen, recordRepeatOpen } from './events.ts'
 import { isWriteRefused } from '../../core/db.ts'
-import { themedPage } from './pages.ts'
+import { themedPage, unsubscribeIntent } from './pages.ts'
 import { verifyToken } from './tokens.ts'
 import { park, recordUnsubscribe, unsubscribePending } from './pending.ts'
 
@@ -89,15 +90,16 @@ export function mountTrackingRoutes(app: Hono<StoreEnv>) {
   })
 
   /** RFC 8058 one-click (`List-Unsubscribe=One-Click`) and the confirm page's form both land here; no session needed. */
-  app.post('/u/:token', async (c) => {
+  app.post('/u/:token', bodyLimit({ maxSize: 4096 }), async (c) => {
     const ctx = c.get('ctx')
     if (!allowRate(ctx.db, `unsub:${clientIp(c) || 'none'}`, 60, 60_000, ctx.now())) return c.text('Too many requests.', 429)
     const token = await pageToken(ctx, c.req.param('token'))
     const contact = token && contactForPage(ctx, token.contactId)
     if (!token || !contact) return jsonNotFound(c)
-    const finish = async () => {
-      const oneClick = (c.req.header('content-type') ?? '').includes('application/x-www-form-urlencoded') && /(^|&)List-Unsubscribe=One-Click(&|$)/.test(await c.req.text())
-      if (oneClick) return c.text('Unsubscribed.', 200, noStore)
+    const intent = await unsubscribeIntent(c.req.raw)
+    if (!intent || (intent === 'one-click' && token.purpose !== 'u')) return c.text('Invalid unsubscribe request.', 400, noStore)
+    const finish = () => {
+      if (intent === 'one-click') return c.text('Unsubscribed.', 200, noStore)
       return c.html(themedPage({ newsletter: contact, title: 'You are unsubscribed', lines: [`${contact.email} no longer receives ${contact.name}.`] }), 200, noStore)
     }
     try {

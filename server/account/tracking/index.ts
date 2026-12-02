@@ -2,6 +2,7 @@ import type { AccountRegistrar } from '../rpc.ts'
 import type { ProviderEvent } from '../../email/index.ts'
 import { ingestProviderEvents } from './events.ts'
 import { mountTrackingRoutes } from './routes.ts'
+import { mountTestEmailRoutes } from './test-links.ts'
 export { signToken, verifyToken, publicUrl } from './tokens.ts'
 export type { TokenPurpose } from './tokens.ts'
 export { ingestProviderEvents, recordOpen, recordClick } from './events.ts'
@@ -17,5 +18,6 @@ export const trackingModule = {
       return 'done'
     })
     reg.routes(mountTrackingRoutes)
+    reg.routes(mountTestEmailRoutes)
   },
 }
