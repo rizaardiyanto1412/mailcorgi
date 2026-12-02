@@ -39,7 +39,7 @@ for (const cloud of [false, true]) test(`campaign reports match a hand-counted s
   await provider.ingestProviderEvents({ events: [bounce, bounce] })
   await provider.ingestProviderEvents({ events: [{ id: 'complaint-2', type: 'complaint', deliveryId: String(deliveries[2].id), accountId, messageId: 'message-2', recipient: deliveries[2].email, occurredAt: install.clock.now() }] })
   const unsubToken = await signToken(ctx, 'u', [ids.find((id) => ctx.db.get<{ email: string }>('SELECT email FROM contacts WHERE id = ?', id)?.email === deliveries[0].email)!, issue.id])
-  assert.equal((await install.fetch(`/u/${unsubToken}`, { method: 'POST' })).status, 200)
+  assert.equal((await install.fetch(`/u/${unsubToken}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click' })).status, 200)
   const before = (await owner.action('stats.report', { campaignId: issue.id })).counts
   assert.deepEqual({ sent: before.sent, delivered: before.delivered, opens: before.opens, clicks: before.clicks, bounces: before.bounces, complaints: before.complaints, unsubscribes: before.unsubscribes }, { sent: 6, delivered: 2, opens: 2, clicks: 1, bounces: 1, complaints: 1, unsubscribes: 1 })
   assert.ok(Math.abs(before.openRate - 100 / 3) < 1e-10)

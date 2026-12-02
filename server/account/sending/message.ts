@@ -8,6 +8,7 @@ import { parseTheme, renderEmail } from '../render/index.ts'
 import { serializeCampaign, type CampaignRow } from '../campaigns/index.ts'
 import { senderOverrideOf, verifiedSenderFor } from '../domains/index.ts'
 import { publicUrl, signToken } from '../tracking/index.ts'
+import { testEmailLinks } from '../tracking/test-links.ts'
 
 export interface SendContext {
   campaign: ReturnType<typeof serializeCampaign>
@@ -58,8 +59,12 @@ export interface Recipient {
 export async function buildMessage(ctx: StoreCtx, send: SendContext, recipient: Recipient, subjectPrefix = ''): Promise<EmailMessage> {
   const { contact, deliveryId } = recipient
   const campaignId = send.row.id
-  const unsubscribe = publicUrl(ctx, `/u/${await signToken(ctx, 'u', [contact.id, campaignId])}`)
-  const preferences = publicUrl(ctx, `/u/${await signToken(ctx, 'p', [contact.id])}`)
+  const test = deliveryId === null
+  const { unsubscribe, preferences, web } = test ? await testEmailLinks(ctx, send.row) : {
+    unsubscribe: publicUrl(ctx, `/u/${await signToken(ctx, 'u', [contact.id, campaignId])}`),
+    preferences: publicUrl(ctx, `/u/${await signToken(ctx, 'p', [contact.id])}`),
+    web: send.webUrl,
+  }
   const wrapped = new Map<string, string>()
   const tracked = deliveryId !== null && send.campaign.sendFormat !== 'plain'
   if (tracked && send.tracking.clicks) for (const link of send.links) wrapped.set(link.url, publicUrl(ctx, `/t/c/${await signToken(ctx, 'c', [deliveryId, link.id])}`))
@@ -68,14 +73,14 @@ export async function buildMessage(ctx: StoreCtx, send: SendContext, recipient: 
   const campaign = keep ? { ...send.campaign, source: send.campaign.source.replaceAll('{{keep_url}}', keep) } : send.campaign
   // Set only for a test send of a transactional welcome email. Campaigns and sequence steps always get undefined.
   const transactional = transactionalWelcome(send.row.kind, send.newsletter)
-  const rendered = renderEmail({ campaign, newsletter: send.newsletter, theme: send.theme, transactional, recipient: { contact: { name: contact.name, email: contact.email, fields: contact.fields }, links: { unsubscribe, preferences, web: send.webUrl, openPixel, wrap: (url) => wrapped.get(url) ?? url } } })
+  const rendered = renderEmail({ campaign, newsletter: send.newsletter, theme: send.theme, transactional, recipient: { contact: { name: contact.name, email: contact.email, fields: contact.fields }, links: { unsubscribe, preferences, web, openPixel, wrap: (url) => wrapped.get(url) ?? url } } })
   const accountId = ctx.accountId!
   return {
     from: send.sender.from, to: contact.email, replyTo: send.sender.replyTo,
     subject: subjectPrefix + rendered.subject, html: rendered.html, text: rendered.text, ...(rendered.textOnly ? { textOnly: true } : {}),
     headers: {
       ...rendered.headers,
-      ...(transactional?.headers === false ? {} : { 'List-Unsubscribe': `<mailto:${send.unsubscribeMailbox}?subject=unsubscribe>, <${unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }),
+      ...(test || transactional?.headers === false ? {} : { 'List-Unsubscribe': `<mailto:${send.unsubscribeMailbox}?subject=unsubscribe>, <${unsubscribe}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }),
       'Feedback-ID': `${campaignId}:${send.row.newsletter_id}:${accountId}:mailcorgi`,
       'X-MC-Account': accountId,
       ...(deliveryId !== null ? { 'X-MC-Delivery': String(deliveryId) } : {}),

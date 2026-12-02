@@ -29,6 +29,7 @@ const assertBothHeaders = (raw: string, shape: RegExp) => {
   assert.equal(post, 'List-Unsubscribe=One-Click')
 }
 const CAMPAIGN_LIST = /^<mailto:unsubscribe@example\.com\?subject=unsubscribe>, <http:\/\/app\.example\.com\/u\/[\w.-]+>$/
+const TEST_LIST = /^<http:\/\/app\.example\.com\/test-email\/[\w.-]+>$/
 const SIGNUP_LIST = /^<http:\/\/app\.example\.com\/u\/[\w.-]+>$/
 
 let ip = 1
@@ -187,7 +188,7 @@ test('a plain campaign with the line hidden passes review and is sent without it
 
   await owner.action('campaigns.sendTest', { campaignId: hidden.id, to: ['tester@example.com'] })
   assert.equal(mail('[Test] Hidden').text, 'Hello reader, this is the issue.\n\nLink 1 (https://example.com/a)')
-  assertBothHeaders(mail('[Test] Hidden').headers, CAMPAIGN_LIST)
+  assertBothHeaders(mail('[Test] Hidden').headers, TEST_LIST)
 
   for (const campaign of [hidden, shown, themed]) {
     await owner.action('campaigns.send', { campaignId: campaign.id })
@@ -313,7 +314,7 @@ test('the welcome email: transactional hides the unsubscribe line, and the heade
   await owner.action('campaigns.sendTest', { campaignId: themed.saved.id, to: ['tester@example.com'] })
   const themedTest = install.outbox(accountId).find((m) => m.subject === '[Test] Welcome 5')!
   assert.doesNotMatch(themedTest.html, /Unsubscribe|Preferences/)
-  assertBothHeaders(themedTest.headers, CAMPAIGN_LIST)
+  assertBothHeaders(themedTest.headers, TEST_LIST)
 
   // Transactional off again: the footer links and headers are back even though includeListUnsubscribeHeaders is false.
   const normal = await welcomed({ transactional: false, includeListUnsubscribeHeaders: false })
@@ -321,7 +322,7 @@ test('the welcome email: transactional hides the unsubscribe line, and the heade
   assert.match(normal.mail.html, />Unsubscribe<\/a> · <a [^>]+>Preferences<\/a> · <a [^>]+>View on the web<\/a>/)
   assertBothHeaders(normal.mail.headers, SIGNUP_LIST)
   await owner.action('campaigns.sendTest', { campaignId: normal.saved.id, to: ['tester@example.com'] })
-  assertBothHeaders(install.outbox(accountId).find((m) => m.subject === '[Test] Welcome 6')!.headers, CAMPAIGN_LIST)
+  assertBothHeaders(install.outbox(accountId).find((m) => m.subject === '[Test] Welcome 6')!.headers, TEST_LIST)
 
   // Other types are refused and save nothing.
   for (const field of ['transactional', 'includeListUnsubscribeHeaders']) for (const value of ['true', 1, null, 'no']) {

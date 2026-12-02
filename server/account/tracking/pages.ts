@@ -7,6 +7,21 @@ export interface PageInput {
   form?: { action: string; button: string; danger?: boolean; secondary?: { href: string; label: string } }
 }
 
+export async function unsubscribeIntent(request: Request): Promise<'one-click' | 'confirm' | null> {
+  const type = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
+  if (type !== 'application/x-www-form-urlencoded' && type !== 'multipart/form-data') return null
+  try {
+    const entries = [...await request.formData()]
+    if (entries.length !== 1) return null
+    const [[key, value]] = entries
+    if (key === 'List-Unsubscribe' && value === 'One-Click') return 'one-click'
+    if (key === 'confirm' && value === '1') return 'confirm'
+  } catch {
+    return null
+  }
+  return null
+}
+
 /** A small server-rendered page in the newsletter's colors: unsubscribe, preferences and keep. */
 export function themedPage(input: PageInput): string {
   const theme = parseTheme(JSON.parse(input.newsletter.theme || '{}'))
