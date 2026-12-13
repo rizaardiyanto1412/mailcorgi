@@ -17,28 +17,33 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Check, CircleAlert, CircleCheck, LoaderCircle, Lock, X } from 'lucide-react'
+import { ArrowLeft, Check, ChevronLeft, CircleAlert, CircleCheck, LoaderCircle, Lock, X } from 'lucide-react'
 
 export const cx = (...args: (string | false | null | undefined)[]) => args.filter(Boolean).join(' ')
 
 // ---------------------------------------------------------------------------------------------
-// Buttons
+// Buttons (MailCheap 1:1 styling)
 // ---------------------------------------------------------------------------------------------
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger'
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'xs' | 'sm' | 'md' | 'lg'
   loading?: boolean
   icon?: ReactNode
 }
 const BUTTON: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-on-accent hover:bg-accent-hover shadow-card',
-  secondary: 'bg-surface text-fg border border-line-strong hover:bg-sunken shadow-card',
-  ghost: 'text-fg-2 hover:bg-hover hover:text-fg',
-  danger: 'bg-danger text-on-danger hover:opacity-90 shadow-card',
+  primary: 'bg-primary text-primary-foreground hover:bg-primary/85 shadow-xs',
+  secondary: 'bg-background text-foreground border border-border hover:bg-muted dark:bg-input/30 dark:border-input dark:hover:bg-input/50',
+  ghost: 'text-foreground hover:bg-muted',
+  danger: 'bg-destructive/10 text-destructive hover:bg-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30',
 }
-const SIZE = { sm: 'h-7 px-2.5 text-[13px] gap-1.5', md: 'h-8 px-3 text-[13px] gap-1.5', lg: 'h-10 px-4 text-sm gap-2' }
+const SIZE = {
+  xs: 'h-6 px-2 text-xs gap-1 rounded-md',
+  sm: 'h-7 px-2.5 text-[13px] gap-1.5 rounded-lg',
+  md: 'h-9 px-3 text-sm gap-1.5 rounded-lg',
+  lg: 'h-10 px-4 text-sm gap-2 rounded-lg',
+}
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({ variant = 'secondary', size = 'md', loading, icon, className, children, disabled, type = 'button', ...rest }, ref) {
   return (
@@ -46,7 +51,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={type}
       disabled={disabled || loading}
-      className={cx('inline-flex shrink-0 items-center justify-center rounded-lg font-medium whitespace-nowrap transition-colors select-none disabled:opacity-50 [&>svg]:size-4', BUTTON[variant], SIZE[size], className)}
+      className={cx(
+        'inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,scale] duration-150 select-none outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-4',
+        BUTTON[variant],
+        SIZE[size],
+        className,
+      )}
       {...rest}
     >
       {loading ? <LoaderCircle className="size-3.5 animate-spin" aria-hidden /> : icon}
@@ -56,10 +66,15 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 })
 
 /** A link that looks like a Button. `to` routes inside the app; `href` leaves it (new tab). */
-export function LinkButton({ to, href, variant = 'secondary', size = 'md', icon, className, children }: { to?: string; href?: string; variant?: ButtonVariant; size?: 'sm' | 'md' | 'lg'; icon?: ReactNode; className?: string; children: ReactNode }) {
-  const classes = cx('inline-flex shrink-0 items-center justify-center rounded-lg font-medium whitespace-nowrap transition-colors select-none [&>svg]:size-4', BUTTON[variant], SIZE[size], className)
-  if (href) return <a href={href} target="_blank" rel="noreferrer" className={classes}>{icon}{children}</a>
-  return <Link to={to ?? '/'} className={classes}>{icon}{children}</Link>
+export function LinkButton({ to, href, variant = 'secondary', size = 'md', icon, className, onClick, children }: { to?: string; href?: string; variant?: ButtonVariant; size?: 'xs' | 'sm' | 'md' | 'lg'; icon?: ReactNode; className?: string; onClick?: () => void; children: ReactNode }) {
+  const classes = cx(
+    'inline-flex shrink-0 items-center justify-center font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,scale] duration-150 select-none outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] [&>svg]:size-4',
+    BUTTON[variant],
+    SIZE[size],
+    className,
+  )
+  if (href) return <a href={href} target="_blank" rel="noreferrer" onClick={onClick} className={classes}>{icon}{children}</a>
+  return <Link to={to ?? '/'} onClick={onClick} className={classes}>{icon}{children}</Link>
 }
 
 /** A button that opens the file picker. The native file input looks different in every browser and theme. */
@@ -69,14 +84,14 @@ export function FileButton({ accept, onFile, disabled, label = 'Choose a file', 
     <div className="flex min-w-0 items-center gap-3">
       <input ref={input} id={id} type="file" accept={accept} className="sr-only" tabIndex={-1} disabled={disabled} onChange={(e) => { const file = e.target.files?.[0]; if (file) onFile(file); e.target.value = '' }} />
       <Button disabled={disabled} onClick={() => input.current?.click()}>{label}</Button>
-      {fileName && <span className="truncate text-[13px] text-fg-3">{fileName}</span>}
+      {fileName && <span className="truncate text-[13px] text-muted-foreground">{fileName}</span>}
     </div>
   )
 }
 
 /** The one way back to a parent list, above a detail page's header. */
 export const BackLink = ({ to, children }: { to: string; children: ReactNode }) => (
-  <Link to={to} className="inline-flex items-center gap-1 self-start text-[13px] font-medium text-fg-3 transition-colors hover:text-fg [&>svg]:size-3.5">
+  <Link to={to} className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-muted-foreground transition-colors hover:text-foreground [&>svg]:size-4">
     <ArrowLeft aria-hidden />
     {children}
   </Link>
@@ -85,7 +100,7 @@ export const BackLink = ({ to, children }: { to: string; children: ReactNode }) 
 interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string
   active?: boolean
-  size?: 'sm' | 'md'
+  size?: 'xs' | 'sm' | 'md'
 }
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton({ label, active, size = 'md', className, children, type = 'button', ...rest }, ref) {
   return (
@@ -95,9 +110,9 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       aria-label={label}
       title={label}
       className={cx(
-        'inline-flex shrink-0 items-center justify-center rounded-lg text-fg-2 transition-colors hover:bg-hover hover:text-fg disabled:opacity-40 [&>svg]:size-4',
-        size === 'sm' ? 'size-7' : 'size-8',
-        active && 'bg-accent-soft text-accent-fg hover:bg-accent-soft hover:text-accent-fg',
+        'inline-flex shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color,scale] duration-150 outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.95] disabled:opacity-40 [&>svg]:size-4',
+        size === 'xs' ? 'size-6' : size === 'sm' ? 'size-7' : 'size-8',
+        active && 'bg-muted text-foreground',
         className,
       )}
       {...rest}
@@ -108,11 +123,11 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
 })
 
 // ---------------------------------------------------------------------------------------------
-// Form controls
+// Form controls (MailCheap 1:1 styling)
 // ---------------------------------------------------------------------------------------------
 
 const CONTROL =
-  'w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-fg placeholder:text-fg-3 transition-shadow focus:border-accent focus:outline-none focus:ring-3 focus:ring-accent/20 disabled:bg-sunken disabled:text-fg-3'
+  'w-full rounded-lg border border-input bg-transparent px-2.5 text-base md:text-sm text-foreground placeholder:text-muted-foreground transition-[color,border-color,box-shadow] outline-none focus:border-ring focus:ring-3 focus:ring-ring/50 disabled:bg-muted/50 disabled:text-muted-foreground dark:bg-input/30'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
   return <input ref={ref} className={cx(CONTROL, 'h-9', className)} {...rest} />
@@ -133,25 +148,40 @@ export function Field({ label, hint, error, children, className }: { label: stri
   const id = useId()
   return (
     <div className={cx('flex flex-col gap-1.5', className)}>
-      <label htmlFor={id} className="text-[13px] font-medium text-fg">
+      <label htmlFor={id} className="text-sm font-medium text-foreground">
         {label}
       </label>
       {children(id)}
-      {error ? <p className="text-[13px] text-danger">{error}</p> : hint ? <p className="text-[13px] text-fg-3">{hint}</p> : null}
+      {error ? <p className="text-xs text-destructive">{error}</p> : hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   )
 }
 
-export function Switch({ checked, onChange, label, description, disabled }: { checked: boolean; onChange: (value: boolean) => void; label: string; description?: ReactNode; disabled?: boolean }) {
+export function Switch({ checked, onChange, label, description, disabled }: { checked: boolean; onChange: (value: boolean) => void; label?: string; description?: ReactNode; disabled?: boolean }) {
   const id = useId()
+  const button = (
+    <button
+      id={id}
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={cx(
+        'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border-2 border-transparent transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50',
+        checked ? 'bg-primary' : 'bg-input',
+      )}
+    >
+      <span className={cx('pointer-events-none block size-4 rounded-full bg-background shadow-sm transition-transform', checked ? 'translate-x-4' : 'translate-x-0')} />
+    </button>
+  )
+  if (!label) return button
   return (
     <div className="flex items-start gap-3">
-      <button id={id} type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)} className={cx('relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition-colors disabled:opacity-50', checked ? 'bg-accent' : 'bg-line-strong')}>
-        <span className={cx('absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform', checked && 'translate-x-4')} />
-      </button>
+      <div className="mt-0.5">{button}</div>
       <label htmlFor={id} className="min-w-0 cursor-pointer">
-        <span className="block text-sm font-medium text-fg">{label}</span>
-        {description && <span className="block text-[13px] text-fg-3">{description}</span>}
+        <span className="block text-sm font-medium text-foreground">{label}</span>
+        {description && <span className="block text-xs text-muted-foreground">{description}</span>}
       </label>
     </div>
   )
@@ -161,8 +191,12 @@ export function Switch({ checked, onChange, label, description, disabled }: { ch
 // Small display pieces
 // ---------------------------------------------------------------------------------------------
 
-const AVATAR_COLORS = ['#c2410c', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#8b5cf6', '#14b8a6']
-export const colorFor = (name: string) => AVATAR_COLORS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % AVATAR_COLORS.length]
+export function hueFor(seed: string): number {
+  let h = 0
+  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) % 360
+  return Math.abs(h)
+}
+
 export const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -172,36 +206,57 @@ export const initials = (name: string) =>
     .join('') || '?'
 
 export function Avatar({ name, size = 28, className }: { name: string; size?: number; className?: string }) {
+  const hue = hueFor(name.toLowerCase())
   return (
-    <span aria-hidden className={cx('inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white select-none', className)} style={{ width: size, height: size, fontSize: Math.max(9, Math.round(size * 0.38)), background: colorFor(name) }}>
-      {initials(name)}
+    <span
+      aria-hidden
+      className={cx('relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full font-semibold text-white uppercase select-none outline -outline-offset-1 outline-black/5 dark:outline-white/10', className)}
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.max(9, Math.round(size * 0.42)),
+        backgroundImage: `linear-gradient(135deg, oklch(0.78 0.11 ${hue}), oklch(0.62 0.14 ${hue + 40}))`,
+      }}
+    >
+      {name.trim()[0]?.toUpperCase() || '?'}
     </span>
   )
 }
 
-export const Spinner = ({ className }: { className?: string }) => <LoaderCircle className={cx('size-4 animate-spin text-fg-3', className)} aria-label="Loading" />
+export const Spinner = ({ className }: { className?: string }) => <LoaderCircle className={cx('size-4 animate-spin text-muted-foreground', className)} aria-label="Loading" />
 
-const BADGE: Record<string, string> = { neutral: 'bg-sunken text-fg-2', ok: 'bg-ok-soft text-ok', warn: 'bg-warn-soft text-warn', danger: 'bg-danger-soft text-danger', accent: 'bg-accent-soft text-accent-fg' }
+const BADGE: Record<string, string> = {
+  neutral: 'bg-secondary text-secondary-foreground',
+  ok: 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400',
+  warn: 'bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400',
+  danger: 'bg-destructive/10 text-destructive dark:bg-destructive/20',
+  accent: 'bg-sky-500/10 text-sky-700 dark:bg-sky-500/15 dark:text-sky-400',
+}
 export const Badge = ({ tone = 'neutral', children, className }: { tone?: 'neutral' | 'ok' | 'warn' | 'danger' | 'accent'; children: ReactNode; className?: string }) => (
-  <span className={cx('inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-xs font-medium whitespace-nowrap', BADGE[tone], className)}>{children}</span>
+  <span className={cx('inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium whitespace-nowrap', BADGE[tone], className)}>{children}</span>
 )
 
-export function EmptyState({ icon, title, body, action }: { icon?: ReactNode; title: string; body?: ReactNode; action?: ReactNode }) {
+export function EmptyState({ icon, title, body, action, plain }: { icon?: ReactNode; title: string; body?: ReactNode; action?: ReactNode; plain?: boolean }) {
   return (
-    <div className="flex h-full min-h-48 flex-col items-center justify-center px-6 py-10 text-center">
-      {icon && <div className="mb-3 flex size-11 items-center justify-center rounded-xl bg-sunken text-fg-3 [&>svg]:size-5">{icon}</div>}
-      <h3 className="text-[15px] font-semibold text-fg">{title}</h3>
-      {body && <p className="mt-1 max-w-sm text-sm text-fg-3">{body}</p>}
+    <div className={cx('flex flex-col items-center justify-center px-6 py-16 text-center', !plain && 'rounded-xl bg-card shadow-border')}>
+      {icon && <div className="mb-3 flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground [&>svg]:size-5">{icon}</div>}
+      <h3 className="text-sm font-medium text-foreground">{title}</h3>
+      {body && <p className="mt-1 max-w-sm text-sm text-muted-foreground">{body}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   )
 }
 
 export function Banner({ kind = 'info', children, action }: { kind?: 'info' | 'warn' | 'danger' | 'ok'; children: ReactNode; action?: ReactNode }) {
-  const style = { info: 'bg-accent-soft text-accent-fg', warn: 'bg-warn-soft text-warn', danger: 'bg-danger-soft text-danger', ok: 'bg-ok-soft text-ok' }[kind]
+  const style = {
+    info: 'bg-muted text-foreground',
+    warn: 'bg-amber-500/10 text-amber-900 dark:bg-amber-500/15 dark:text-amber-300',
+    danger: 'bg-destructive/10 text-destructive dark:bg-destructive/20',
+    ok: 'bg-emerald-500/10 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
+  }[kind]
   const Icon = kind === 'ok' ? CircleCheck : CircleAlert
   return (
-    <div role={kind === 'danger' ? 'alert' : 'status'} className={cx('flex items-start gap-2 rounded-lg px-3 py-2 text-[13px]', style)}>
+    <div role={kind === 'danger' ? 'alert' : 'status'} className={cx('flex items-start gap-2.5 rounded-xl px-4 py-3 text-sm', style)}>
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="min-w-0 flex-1">{children}</div>
       {action}
@@ -210,14 +265,24 @@ export function Banner({ kind = 'info', children, action }: { kind?: 'info' | 'w
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx('animate-pulse rounded-md bg-sunken', className)} aria-hidden />
+  return <div className={cx('animate-pulse rounded-md bg-muted', className)} aria-hidden />
 }
 
-export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string }[]; value: T; onChange: (id: T) => void }) {
+export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: ReactNode }[]; value: T; onChange: (id: T) => void }) {
   return (
-    <div role="tablist" className="flex gap-1 border-b border-line">
+    <div role="tablist" className="flex gap-1 border-b border-border/60">
       {tabs.map((t) => (
-        <button key={t.id} role="tab" type="button" aria-selected={value === t.id} onClick={() => onChange(t.id)} className={cx('-mb-px border-b-2 px-3 py-2 text-[13px] font-medium transition-colors', value === t.id ? 'border-accent text-fg' : 'border-transparent text-fg-3 hover:text-fg')}>
+        <button
+          key={t.id}
+          role="tab"
+          type="button"
+          aria-selected={value === t.id}
+          onClick={() => onChange(t.id)}
+          className={cx(
+            '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors',
+            value === t.id ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+          )}
+        >
           {t.label}
         </button>
       ))}
@@ -227,17 +292,17 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
 
 export function Table({ head, children, className }: { head: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <div className={cx('overflow-x-auto rounded-xl border border-line bg-surface shadow-card', className)}>
+    <div className={cx('overflow-x-auto rounded-xl bg-card shadow-border', className)}>
       <table className="w-full text-left text-sm">
-        <thead className="bg-sunken text-xs font-medium text-fg-3 [&_th]:px-3 [&_th]:py-2">{head}</thead>
-        <tbody className="[&_td]:border-t [&_td]:border-line [&_td]:px-3 [&_td]:py-2">{children}</tbody>
+        <thead className="border-b border-border/60 text-xs font-medium text-muted-foreground [&_th]:h-10 [&_th]:px-4 [&_th]:align-middle">{head}</thead>
+        <tbody className="divide-y divide-border/50 [&_td]:px-4 [&_td]:py-3 [&_tr]:transition-colors [&_tr:hover]:bg-muted/40">{children}</tbody>
       </table>
     </div>
   )
 }
 
 // ---------------------------------------------------------------------------------------------
-// Popover and menu
+// Popover and menu (MailCheap 1:1 styling)
 // ---------------------------------------------------------------------------------------------
 
 interface PopoverProps {
@@ -292,7 +357,6 @@ export function Popover({ trigger, children, align = 'start', side = 'bottom', w
         return
       }
       if (role !== 'menu') return
-      // A menu takes the arrow keys, Home and End; Tab leaves it and closes it.
       const items = [...(panel.current?.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)') ?? [])]
       const at = items.indexOf(document.activeElement as HTMLElement)
       if (e.key === 'Tab') {
@@ -312,14 +376,11 @@ export function Popover({ trigger, children, align = 'start', side = 'bottom', w
       document.removeEventListener('keydown', onKey, true)
     }
   }, [open, role])
-  // Opening a menu moves focus to its first item, so the keyboard can reach what is inside.
   const placed = pos !== null
   useEffect(() => {
     if (open && placed && role === 'menu' && !panel.current?.contains(document.activeElement)) panel.current?.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)')?.focus()
   }, [open, placed, role])
 
-  // Hand focus back to the trigger before a chosen item runs and unmounts, so a dialog the item
-  // opens can return focus there when it closes.
   const handBack = (e: { target: EventTarget }) => {
     if (role === 'menu' && e.target instanceof Element && e.target.closest('[role=menuitem]') && panel.current?.contains(document.activeElement)) anchor.current?.focus()
   }
@@ -329,7 +390,13 @@ export function Popover({ trigger, children, align = 'start', side = 'bottom', w
       {trigger({ onClick: () => setOpen(!open), 'aria-expanded': open, 'aria-haspopup': role, ref: anchor })}
       {open &&
         createPortal(
-          <div ref={panel} role={role} onClickCapture={handBack} className="animate-pop fixed z-50 max-h-[min(420px,calc(100vh-16px))] overflow-y-auto rounded-xl bg-surface p-1 shadow-pop" style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width, minWidth: 180, visibility: pos && open ? 'visible' : 'hidden' }}>
+          <div
+            ref={panel}
+            role={role}
+            onClickCapture={handBack}
+            className="animate-pop fixed z-50 max-h-[min(480px,calc(100vh-16px))] overflow-y-auto rounded-xl bg-popover p-1 text-popover-foreground shadow-lg ring-1 ring-foreground/10"
+            style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999, width, minWidth: 180, visibility: pos && open ? 'visible' : 'hidden' }}
+          >
             {children(() => setOpen(false))}
           </div>,
           document.body,
@@ -345,23 +412,26 @@ export function MenuItem({ icon, children, onSelect, danger, checked, hint, disa
       role="menuitem"
       disabled={disabled}
       onClick={onSelect}
-      className={cx('flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] transition-colors disabled:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0', danger ? 'text-danger hover:bg-danger-soft' : 'text-fg hover:bg-hover [&>svg]:text-fg-3')}
+      className={cx(
+        'flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm transition-colors outline-none focus:bg-muted disabled:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0',
+        danger ? 'text-destructive hover:bg-destructive/10' : 'text-foreground hover:bg-muted [&>svg]:text-muted-foreground',
+      )}
     >
       {icon}
       <span className="min-w-0 flex-1 truncate">{children}</span>
-      {hint && <span className="text-xs text-fg-3">{hint}</span>}
-      {checked && <Check className="!text-accent-fg" aria-label="Selected" />}
+      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+      {checked && <Check className="size-4 text-foreground" aria-label="Selected" />}
     </button>
   )
 }
-export const MenuLabel = ({ children }: { children: ReactNode }) => <div className="px-2 pt-1.5 pb-1 text-xs font-medium text-fg-3">{children}</div>
-export const MenuDivider = () => <div className="my-1 h-px bg-line" role="separator" />
+export const MenuLabel = ({ children }: { children: ReactNode }) => <div className="px-2 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">{children}</div>
+export const MenuDivider = () => <div className="-mx-1 my-1 h-px bg-border/60" role="separator" />
 
 // ---------------------------------------------------------------------------------------------
-// Modal
+// Modal (MailCheap Dialog 1:1 styling: centered, backdrop-blur-xs, ring-1, tinted footer)
 // ---------------------------------------------------------------------------------------------
 
-export function Modal({ open, onClose, title, description, children, footer, width = 480 }: { open: boolean; onClose: () => void; title: string; description?: ReactNode; children?: ReactNode; footer?: ReactNode; width?: number }) {
+export function Modal({ open, onClose, title, description, children, footer, width = 460 }: { open: boolean; onClose: () => void; title: string; description?: ReactNode; children?: ReactNode; footer?: ReactNode; width?: number }) {
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
   useEffect(() => {
@@ -398,21 +468,29 @@ export function Modal({ open, onClose, title, description, children, footer, wid
   }, [open])
   if (!open) return null
   return createPortal(
-    <div className="animate-fade fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-[10vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={panel} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} className="animate-pop w-full rounded-2xl bg-surface shadow-pop outline-none" style={{ maxWidth: width }}>
-        <div className="flex items-start gap-3 px-5 pt-5">
+    <div className="animate-fade fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/15 p-4 backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="animate-pop w-full overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none"
+        style={{ maxWidth: width }}
+      >
+        <div className="flex items-start gap-3 px-5 pt-5 pb-3">
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-base font-semibold text-fg">
+            <h2 id={titleId} className="text-base font-semibold tracking-tight text-foreground">
               {title}
             </h2>
-            {description && <p className="mt-1 text-sm text-fg-3">{description}</p>}
+            {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
           </div>
-          <IconButton label="Close" size="sm" onClick={onClose} className="-mt-1 -mr-1">
+          <IconButton label="Close" size="sm" onClick={onClose} className="-mt-1 -mr-1.5">
             <X />
           </IconButton>
         </div>
-        {children && <div className="px-5 py-4">{children}</div>}
-        {footer && <div className="flex justify-end gap-2 px-5 pb-5">{footer}</div>}
+        {children && <div className="max-h-[75vh] overflow-y-auto px-5 pb-5">{children}</div>}
+        {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/60 bg-muted/40 px-5 py-3">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -420,7 +498,7 @@ export function Modal({ open, onClose, title, description, children, footer, wid
 }
 
 // ---------------------------------------------------------------------------------------------
-// Toasts and confirm dialogs
+// Toasts and confirm dialogs (MailCheap .toast pill style)
 // ---------------------------------------------------------------------------------------------
 
 interface Toast {
@@ -463,7 +541,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         onClose={() => answer(false)}
         title={pending?.title ?? ''}
         description={pending?.body}
-        width={420}
+        width={400}
         footer={
           <>
             <Button onClick={() => answer(false)}>Cancel</Button>
@@ -474,10 +552,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         }
       />
       {createPortal(
-        <div className="pointer-events-none fixed inset-x-0 top-4 z-[60] flex flex-col items-center gap-2 px-4" aria-live="polite">
+        <div className="pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-4" style={{ top: 'calc(var(--plan-bar-height) + 1rem)' }} aria-live="polite">
           {toasts.map((t) => (
-            <div key={t.id} role={t.kind === 'error' ? 'alert' : 'status'} className="animate-toast pointer-events-auto flex max-w-md items-center gap-2.5 rounded-xl bg-fg py-2.5 pr-3 pl-3.5 text-[13px] font-medium text-surface shadow-pop">
-              {t.kind === 'error' ? <CircleAlert className="size-4 shrink-0 text-danger" aria-hidden /> : <CircleCheck className="size-4 shrink-0 text-ok" aria-hidden />}
+            <div key={t.id} role={t.kind === 'error' ? 'alert' : 'status'} className="toast animate-toast pointer-events-auto flex max-w-md items-center gap-2.5 px-3.5 py-2.5 text-sm font-medium">
+              {t.kind === 'error' ? <CircleAlert className="size-4 shrink-0 text-destructive" aria-hidden /> : <CircleCheck className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />}
               <span>{t.message}</span>
             </div>
           ))}
@@ -488,38 +566,75 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export function PageHeader({ title, description, action }: { title: string; description?: ReactNode; action?: ReactNode }) {
+// ---------------------------------------------------------------------------------------------
+// HeaderPage (MailCheap 1:1 styling: text-2xl, parent breadcrumb, back chevron, meta, animate-enter)
+// ---------------------------------------------------------------------------------------------
+
+export function PageHeader({
+  title,
+  description,
+  action,
+  parent,
+  backTo,
+  meta,
+}: {
+  title: string
+  description?: ReactNode
+  action?: ReactNode
+  parent?: { label: string; to: string }
+  backTo?: string
+  meta?: ReactNode
+}) {
+  const backHref = backTo ?? parent?.to
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className="text-xl font-semibold tracking-tight text-fg">{title}</h1>
-        {description && <p className="mt-0.5 text-sm text-fg-3">{description}</p>}
+    <div className="animate-enter mb-6 flex flex-wrap items-center justify-between gap-4">
+      <div className="flex min-w-0 items-center gap-3">
+        {backHref && (
+          <Link
+            to={backHref}
+            aria-label={parent ? `Back to ${parent.label}` : 'Back'}
+            className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted/70 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <ChevronLeft className="size-4" aria-hidden />
+          </Link>
+        )}
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            {parent && (
+              <>
+                <Link to={parent.to} className="text-2xl font-semibold tracking-tight text-muted-foreground transition-colors hover:text-foreground">
+                  {parent.label}
+                </Link>
+                <span aria-hidden className="text-2xl font-light text-muted-foreground/40">/</span>
+              </>
+            )}
+            <h1 className="truncate text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
+            {meta}
+          </div>
+          {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        </div>
       </div>
-      {action}
+      {action && <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
     </div>
   )
 }
 
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cx('rounded-xl border border-line bg-surface shadow-card', className)}>{children}</div>
+export function Card({ children, className, style }: { children: ReactNode; className?: string; style?: React.CSSProperties }) {
+  return <div style={style} className={cx('rounded-xl bg-card shadow-border', className)}>{children}</div>
 }
 
 /** Shown in place of a page or section the signed-in user's role cannot use. */
 export function NoAccess({ title, body }: { title: string; body: ReactNode }) {
-  return (
-    <Card>
-      <EmptyState icon={<Lock />} title={title} body={body} />
-    </Card>
-  )
+  return <EmptyState icon={<Lock />} title={title} body={body} />
 }
 
 /** A labelled bar for a value against a limit. Native <progress> ignores the theme in most browsers. */
 export function Meter({ value, max, label, tone = 'accent' }: { value: number; max: number; label: string; tone?: 'accent' | 'ok' | 'warn' | 'danger' }) {
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0
-  const fill = { accent: 'bg-accent', ok: 'bg-ok', warn: 'bg-warn', danger: 'bg-danger' }[tone]
+  const fill = { accent: 'bg-foreground', ok: 'bg-emerald-500', warn: 'bg-amber-500', danger: 'bg-destructive' }[tone]
   return (
-    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} className="h-2 w-full overflow-hidden rounded-full bg-sunken">
-      <div className={cx('h-full rounded-full transition-[width]', fill)} style={{ width: `${pct}%` }} />
+    <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value} className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+      <div className={cx('h-full rounded-full transition-[width] duration-300', fill)} style={{ width: `${pct}%` }} />
     </div>
   )
 }
@@ -532,12 +647,13 @@ const STATUS: Record<string, [string, Tone]> = {
   paused: ['Paused', 'warn'],
   sent: ['Sent', 'ok'],
   canceled: ['Canceled', 'neutral'],
-  subscribed: ['Subscribed', 'ok'],
-  unconfirmed: ['Unconfirmed', 'warn'],
+  subscribed: ['Active', 'ok'],
+  unconfirmed: ['Pending', 'warn'],
   unsubscribed: ['Unsubscribed', 'neutral'],
   bounced: ['Bounced', 'danger'],
   complained: ['Complained', 'danger'],
-  cleaned: ['Cleaned', 'neutral'],
+  cleaned: ['Dormant', 'neutral'],
+  dormant: ['Dormant', 'neutral'],
   uploading: ['Uploading', 'accent'],
   queued: ['Queued', 'accent'],
   processing: ['Processing', 'accent'],
@@ -547,9 +663,10 @@ const STATUS: Record<string, [string, Tone]> = {
   pending: ['Pending', 'warn'],
   verified: ['Verified', 'ok'],
   suspended: ['Suspended', 'danger'],
-  active: ['Active', 'ok'],
+  active: ['On', 'ok'],
+  archived: ['Archived', 'neutral'],
   blocked: ['Blocked', 'danger'],
-  owner: ['Owner', 'accent'],
+  owner: ['Owner', 'neutral'],
   admin: ['Admin', 'neutral'],
   member: ['Member', 'neutral'],
   delivered: ['Delivered', 'ok'],
@@ -562,7 +679,7 @@ const STATUS: Record<string, [string, Tone]> = {
 export const statusLabel = (status: string) => STATUS[status]?.[0] ?? (status ? status[0]!.toUpperCase() + status.slice(1).replace(/_/g, ' ') : '')
 const SOURCES: Record<string, string> = { manual: 'Added by hand', signup: 'Signup form', api: 'API', test: 'Test' }
 /** Readable name for a contact source such as `import:mailchimp`. */
-export const sourceLabel = (source: string) => SOURCES[source] ?? (source.startsWith('import:') ? `Import (${source.slice(7)})` : source)
+export const sourceLabel = (source: string) => SOURCES[source] ?? (source.startsWith('import:') ? `Import · ${source.slice(7)}` : source)
 
 /** One badge style for every status in the app: campaigns, contacts, imports, domains and roles. */
 export const StatusBadge = ({ status, className }: { status: string; className?: string }) => (
@@ -571,11 +688,9 @@ export const StatusBadge = ({ status, className }: { status: string; className?:
   </Badge>
 )
 
-export const Logo = ({ size = 28 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-    <rect width="32" height="32" rx="8" fill="var(--accent)" />
-    <path d="M8 11l8 6 8-6" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-    <rect x="7" y="9" width="18" height="14" rx="3" fill="none" stroke="#fff" strokeWidth="2.2" />
-    <path d="M10 7l2-3 2 3M18 7l2-3 2 3" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+export const Logo = ({ size = 24 }: { size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden className="shrink-0">
+    <rect width="28" height="28" rx="7" className="fill-foreground" />
+    <path d="M7.5 14.5L20.5 8.5L15.5 21L13.5 15.5L7.5 14.5Z" className="fill-background" />
   </svg>
 )

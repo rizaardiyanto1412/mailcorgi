@@ -18,8 +18,51 @@ export function report(ctx: StoreCtx, campaignId: string) {
   const campaign = getCampaignRow(ctx, campaignId)
   const cache = ctx.db.get<ReportCache>('SELECT timeline, providers, updated_at FROM stats_reports WHERE campaign_id = ? AND newsletter_id = ?', campaignId, campaign.newsletter_id)
   if (!cache || cache.updated_at < ctx.now() - 30_000) ctx.jobs.enqueue('stats.campaign', { campaignId }, { dedupeKey: `stats.campaign:${campaignId}` })
-  return { campaign: { id: campaign.id, newsletterId: campaign.newsletter_id, subject: campaign.subject, status: campaign.status }, counts: metrics(readStats(ctx, campaignId)), timeline: parseJson<TimelinePoint[]>(cache?.timeline, emptyTimeline()), providers: parseJson<ProviderPoint[]>(cache?.providers, []), updatedAt: cache?.updated_at ?? null,
-    links: ctx.db.all<{ id: string; url: string; clicks: number; unique_clicks: number }>('SELECT id, url, clicks, unique_clicks FROM links WHERE campaign_id = ? ORDER BY position, id', campaignId) }
+  const past = ctx.db.all<{ stats: string }>("SELECT stats FROM campaigns WHERE newsletter_id = ? AND kind = 'issue' AND status = 'sent' AND id != ? ORDER BY sent_at DESC LIMIT 20", campaign.newsletter_id, campaignId)
+  const avg = past.reduce(
+    (acc, row) => {
+      const s = parseJson<Partial<CampaignStats>>(row.stats, {})
+      const sent = Math.max(s.sent ?? 0, 0)
+      if (sent > 0) {
+        acc.n++
+        acc.open += rate(s.opens ?? 0, sent)
+        acc.click += rate(s.clicks ?? 0, sent)
+      }
+      return acc
+    },
+    { n: 0, open: 0, click: 0 },
+  )
+  const recipientCounts = ctx.db.get<{ all: number; opened: number; clicked: number; didNotOpen: number; notDelivered: number; bounced: number; unsubscribed: number }>(
+    `SELECT COUNT(*) AS "all",
+      COALESCE(SUM(opened_at IS NOT NULL), 0) AS opened,
+      COALESCE(SUM(clicked_at IS NOT NULL), 0) AS clicked,
+      COALESCE(SUM(sent_at IS NOT NULL AND opened_at IS NULL), 0) AS didNotOpen,
+      COALESCE(SUM(status IN ('bounced', 'failed', 'skipped')), 0) AS notDelivered,
+      COALESCE(SUM(status = 'bounced'), 0) AS bounced,
+      COALESCE(SUM(unsubscribed_at IS NOT NULL), 0) AS unsubscribed
+      FROM deliveries WHERE campaign_id = ?`,
+    campaignId,
+  ) ?? { all: 0, opened: 0, clicked: 0, didNotOpen: 0, notDelivered: 0, bounced: 0, unsubscribed: 0 }
+  return {
+    campaign: {
+      id: campaign.id,
+      newsletterId: campaign.newsletter_id,
+      subject: campaign.subject,
+      previewText: campaign.preview_text,
+      status: campaign.status,
+      sentAt: campaign.sent_at,
+      sendStartedAt: campaign.send_started_at,
+      slug: campaign.slug,
+      webVisible: !!campaign.web_visible,
+    },
+    counts: metrics(readStats(ctx, campaignId)),
+    newsletterAverage: avg.n > 0 ? { openRate: avg.open / avg.n, clickRate: avg.click / avg.n, issues: avg.n } : null,
+    recipientCounts,
+    timeline: parseJson<TimelinePoint[]>(cache?.timeline, emptyTimeline()),
+    providers: parseJson<ProviderPoint[]>(cache?.providers, []),
+    updatedAt: cache?.updated_at ?? null,
+    links: ctx.db.all<{ id: string; url: string; clicks: number; unique_clicks: number }>('SELECT id, url, clicks, unique_clicks FROM links WHERE campaign_id = ? ORDER BY position, id', campaignId),
+  }
 }
 export const emptyTimeline = (): TimelinePoint[] => Array.from({ length: 48 }, (_, hour) => ({ hour, sent: 0, delivered: 0, opens: 0, clicks: 0, bounces: 0, complaints: 0, unsubscribes: 0 }))
 

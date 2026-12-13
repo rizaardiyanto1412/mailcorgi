@@ -10,7 +10,7 @@ import { providerFromSettings, providerSettings, type Identity } from '../../ema
 
 const DAY = 86_400_000
 const HOUR = 3_600_000
-const recordSchema = z.object({ name: z.string(), type: z.enum(['TXT', 'CNAME', 'MX', 'A']), value: z.string(), purpose: z.string(), found: z.boolean().default(false), required: z.boolean().default(true) })
+const recordSchema = z.object({ name: z.string(), type: z.enum(['TXT', 'CNAME', 'MX', 'A']), value: z.string(), purpose: z.string(), found: z.boolean().default(false), required: z.boolean().default(true), problem: z.enum(['proxied', 'different', 'missing']).optional() })
 type DnsRecord = z.infer<typeof recordSchema>
 interface DomainRow {
   id: string
@@ -29,8 +29,16 @@ function getDomain(ctx: StoreCtx, id: string): DomainRow {
   if (!row) throw new AppError('not_found', 'Sending domain not found.', 404)
   return row
 }
-function output(row: DomainRow) {
-  return { id: row.id, name: row.name, status: row.status, records: z.array(recordSchema).parse(JSON.parse(row.records)), lastCheckedAt: row.last_checked_at, verifiedAt: row.verified_at }
+function output(row: DomainRow, ctx?: StoreCtx) {
+  const records = z.array(recordSchema).parse(JSON.parse(row.records))
+  const requiredBad = records.filter((r) => r.required && !r.found)
+  const dnsProblem =
+    requiredBad.some((r) => r.problem === 'proxied') ? 'Behind a proxy, set each CNAME to DNS only (grey cloud).'
+      : requiredBad.some((r) => r.problem === 'different') ? 'Some DNS records do not match. Copy them again.'
+        : requiredBad.length > 0 && row.last_checked_at ? 'Some required DNS records are missing.'
+          : null
+  const newsletters = ctx ? ctx.db.all<{ id: string; name: string; from_local: string }>('SELECT id, name, from_local FROM newsletters WHERE domain_id = ? AND archived_at IS NULL ORDER BY name', row.id).map((n) => ({ id: n.id, name: n.name, fromLocal: n.from_local })) : []
+  return { id: row.id, name: row.name, status: row.status, records, dnsProblem, newsletters, lastCheckedAt: row.last_checked_at, verifiedAt: row.verified_at }
 }
 
 export function transitionDomain(ctx: StoreCtx, id: string, status: 'verified' | 'failed') {
@@ -76,6 +84,16 @@ export async function checkDomain(ctx: StoreCtx, id: string) {
       if (record.purpose === 'SPF' && !identity) return /^v=spf1\s/i.test(actual)
       return record.type === 'TXT' ? actual.trim() === record.value.trim() : normalized(actual) === normalized(record.value)
     })
+    if (record.found) {
+      delete record.problem
+    } else if (values.length > 0) {
+      record.problem = 'different'
+    } else if (record.type === 'CNAME') {
+      const aRecords = await lookupDns(ctx.platform, record.name, 'A').catch(() => [])
+      record.problem = aRecords.length > 0 ? 'proxied' : 'missing'
+    } else {
+      record.problem = 'missing'
+    }
   }
   ctx.db.tx(() => {
     // A delete may complete while DNS is in flight; never revive its row.
@@ -86,7 +104,7 @@ export async function checkDomain(ctx: StoreCtx, id: string) {
     if (verified) transitionDomain(ctx, id, 'verified')
     else if (current.status === 'verified') transitionDomain(ctx, id, 'failed')
   })
-  return output(getDomain(ctx, id))
+  return output(getDomain(ctx, id), ctx)
 }
 
 /** The optional sender override of a campaign, welcome email or sequence step. Null: not set, use the newsletter's value. */
@@ -154,7 +172,7 @@ export const domainsModule = {
       return { again: ctx.now() + DAY }
     })
     return reg.actions(
-      defineAction({ name: 'domains.list', description: 'List sending domains and the DNS records to publish.', scope: 'account', role: 'owner', effect: 'read', input: z.object({}), rest: { method: 'GET', path: '/domains' }, mcp: { title: 'List sending domains', destructive: false }, handler: (ctx) => ctx.db.all<DomainRow>('SELECT * FROM domains ORDER BY created_at, id').map(output) }),
+      defineAction({ name: 'domains.list', description: 'List sending domains and the DNS records to publish.', scope: 'account', role: 'owner', effect: 'read', input: z.object({}), rest: { method: 'GET', path: '/domains' }, mcp: { title: 'List sending domains', destructive: false }, handler: (ctx) => ctx.db.all<DomainRow>('SELECT * FROM domains ORDER BY created_at, id').map((row) => output(row, ctx)) }),
       defineAction({ name: 'domains.add', description: 'Add a domain to use as a newsletter sender.', scope: 'account', role: 'owner', effect: 'write', input: z.object({ name: domainName.describe('Domain name, such as example.com') }), rest: { method: 'POST', path: '/domains' }, mcp: { title: 'Add a sending domain', destructive: false }, handler: async (ctx, { name }) => {
         const existing = ctx.db.get<DomainRow>('SELECT * FROM domains WHERE name = ?', name)
         if (existing) return output(existing)

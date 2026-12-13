@@ -1806,6 +1806,42 @@ curl -X GET 'https://mail.example.com/api/v1/newsletters/YOUR_NEWSLETTER_ID/segm
   -H "Authorization: Bearer $MAILCORGI_API_KEY"
 ```
 
+## GET /api/v1/newsletters/:newsletterId/segments/:segmentId
+
+Read one saved segment with its 30-day engagement stats compared to the whole list.
+
+MCP tool: `segments_get`. Effect: read.
+
+Input JSON Schema:
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "newsletterId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The newsletter id"
+    },
+    "segmentId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The saved segment id"
+    }
+  },
+  "required": [
+    "newsletterId",
+    "segmentId"
+  ]
+}
+```
+
+```sh
+curl -X GET 'https://mail.example.com/api/v1/newsletters/YOUR_NEWSLETTER_ID/segments/YOUR_SEGMENT_ID' \
+  -H "Authorization: Bearer $MAILCORGI_API_KEY"
+```
+
 ## POST /api/v1/newsletters/:newsletterId/segments
 
 Save a contact filter.
@@ -6627,9 +6663,11 @@ Input JSON Schema:
       "description": "The number of days to show, or all history.",
       "type": "string",
       "enum": [
+        "1",
         "7",
         "30",
         "90",
+        "365",
         "all"
       ]
     }
@@ -6710,7 +6748,9 @@ Input JSON Schema:
         "unknown",
         "opened",
         "clicked",
-        "unsubscribed"
+        "unsubscribed",
+        "did_not_open",
+        "not_delivered"
       ]
     },
     "after": {
@@ -6774,7 +6814,9 @@ Input JSON Schema:
         "unknown",
         "opened",
         "clicked",
-        "unsubscribed"
+        "unsubscribed",
+        "did_not_open",
+        "not_delivered"
       ]
     },
     "after": {

@@ -60,7 +60,9 @@ export function useTheme(): [Theme, (theme: Theme) => void] {
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)')
     const apply = () => {
-      document.documentElement.dataset.theme = theme === 'dark' || (theme === 'system' && media.matches) ? 'dark' : 'light'
+      const isDark = theme === 'dark' || (theme === 'system' && media.matches)
+      document.documentElement.dataset.theme = isDark ? 'dark' : 'light'
+      document.documentElement.classList.toggle('dark', isDark)
     }
     apply()
     try {

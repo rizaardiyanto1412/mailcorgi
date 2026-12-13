@@ -111,12 +111,58 @@ const name = z.string().trim().min(1).max(120).describe('The segment name')
 const filter = filterSchema.describe('Contact conditions, combined with all, any and not')
 interface SegmentRow { id: string; name: string; filter: string; created_at: number; updated_at: number }
 const serialize = (r: SegmentRow) => ({ id: r.id, name: r.name, filter: filterSchema.parse(JSON.parse(r.filter)), createdAt: r.created_at, updatedAt: r.updated_at })
+function segmentStats(ctx: StoreCtx, newsletterId: string, f: Filter, totalActive: number) {
+  const q = compileAt(f, newsletterId, ctx.now())
+  const cutoff = ctx.now() - 30 * 86_400_000
+  const row = ctx.db.get<{ n: number; opened30: number; clicked30: number }>(
+    `SELECT COUNT(*) AS n, COALESCE(SUM(c.last_opened_at >= ?), 0) AS opened30, COALESCE(SUM(c.last_clicked_at >= ?), 0) AS clicked30 FROM contacts c WHERE ${q.where}`,
+    cutoff,
+    cutoff,
+    ...q.params,
+  ) ?? { n: 0, opened30: 0, clicked30: 0 }
+  const share = totalActive > 0 ? Math.min(100, (row.n / totalActive) * 100) : 0
+  const openRate30d = row.n > 0 ? (row.opened30 / row.n) * 100 : 0
+  const clickRate30d = row.n > 0 ? (row.clicked30 / row.n) * 100 : 0
+  return { count: row.n, share, openRate30d, clickRate30d }
+}
 export const segmentsModule = {
   name: 'segments',
   register(reg: AccountRegistrar) {
     reg.resolver('segment', (ctx, id) => ctx.db.get<{ newsletter_id: string }>('SELECT newsletter_id FROM segments WHERE id = ?', id)?.newsletter_id ?? null)
     return reg.actions(
-      defineAction({ name: 'segments.list', description: 'List saved contact filters.', scope: 'account', role: 'member', effect: 'read', resource: { type: 'newsletter', param: 'newsletterId' }, input: z.object({ newsletterId }), rest: { method: 'GET', path: '/newsletters/:newsletterId/segments' }, mcp: { title: 'List segments', destructive: false }, handler: (ctx, i) => ({ segments: ctx.db.all<SegmentRow>('SELECT * FROM segments WHERE newsletter_id = ? ORDER BY name, id', i.newsletterId).map(serialize) }) }),
+      defineAction({ name: 'segments.list', description: 'List saved contact filters.', scope: 'account', role: 'member', effect: 'read', resource: { type: 'newsletter', param: 'newsletterId' }, input: z.object({ newsletterId }), rest: { method: 'GET', path: '/newsletters/:newsletterId/segments' }, mcp: { title: 'List segments', destructive: false }, handler: (ctx, i) => {
+        const totalContacts = ctx.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM contacts WHERE newsletter_id = ?', i.newsletterId)?.n ?? 0
+        const segments = ctx.db.all<SegmentRow>('SELECT * FROM segments WHERE newsletter_id = ? ORDER BY name, id', i.newsletterId).map((r) => {
+          const base = serialize(r)
+          const st = segmentStats(ctx, i.newsletterId, base.filter, totalContacts)
+          return { ...base, ...st, totalContacts }
+        })
+        return { segments, totalContacts }
+      } }),
+      defineAction({ name: 'segments.get', description: 'Read one saved segment with its 30-day engagement stats compared to the whole list.', scope: 'account', role: 'member', effect: 'read', resource: { type: 'segment', param: 'segmentId' }, input: z.object({ newsletterId, segmentId }), rest: { method: 'GET', path: '/newsletters/:newsletterId/segments/:segmentId' }, mcp: { title: 'Get a segment', destructive: false }, handler: (ctx, i) => {
+        const row = ctx.db.get<SegmentRow>('SELECT * FROM segments WHERE id = ? AND newsletter_id = ?', i.segmentId, i.newsletterId)
+        if (!row) throw notFound('That segment')
+        const base = serialize(row)
+        const cutoff = ctx.now() - 30 * 86_400_000
+        const whole = ctx.db.get<{ n: number; opened30: number; clicked30: number }>(
+          'SELECT COUNT(*) AS n, COALESCE(SUM(last_opened_at >= ?), 0) AS opened30, COALESCE(SUM(last_clicked_at >= ?), 0) AS clicked30 FROM contacts WHERE newsletter_id = ?',
+          cutoff,
+          cutoff,
+          i.newsletterId,
+        ) ?? { n: 0, opened30: 0, clicked30: 0 }
+        const st = segmentStats(ctx, i.newsletterId, base.filter, whole.n)
+        const campaignsSent = ctx.db.get<{ n: number }>("SELECT COUNT(*) AS n FROM campaigns WHERE newsletter_id = ? AND status = 'sent' AND json_extract(audience, '$.segmentId') = ?", i.newsletterId, i.segmentId)?.n ?? 0
+        return {
+          segment: base,
+          stats: {
+            ...st,
+            totalContacts: whole.n,
+            listOpenRate30d: whole.n > 0 ? (whole.opened30 / whole.n) * 100 : 0,
+            listClickRate30d: whole.n > 0 ? (whole.clicked30 / whole.n) * 100 : 0,
+            campaignsSent,
+          },
+        }
+      } }),
       defineAction({ name: 'segments.create', description: 'Save a contact filter.', scope: 'account', role: 'admin', effect: 'write', resource: { type: 'newsletter', param: 'newsletterId' }, input: z.object({ newsletterId, name, filter }), rest: { method: 'POST', path: '/newsletters/:newsletterId/segments' }, mcp: { title: 'Create a segment', destructive: false }, handler: (ctx, i) => {
         compileAt(i.filter, i.newsletterId, ctx.now())
         const id = newId('seg')

@@ -222,7 +222,7 @@ export function createEdge(deps: EdgeDeps): Edge {
       const [accountId, ...rest] = path.slice(5).split('/')
       return serveImage(accountId, rest.join('/'))
     }
-    if (path === '/llms.txt' && method === 'GET') return new Response(markdown(accountRegistry, deps.config.appUrl), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
+    if ((path === '/llms.txt' || path === '/llms-full.txt') && method === 'GET') return new Response(markdown(accountRegistry, deps.config.appUrl), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } })
 
     if (path === '/hooks/stripe' || path === '/hooks/polar' || (path === '/hooks/test' && deps.config.testDns)) return forward({ kind: 'control' }, request, headers)
     // Dev mode only: the newest sign-in code for an address, so an unattended cloud journey can sign up.

@@ -5,7 +5,7 @@ import { api, setCsrf, useActionQuery } from '../lib/api.ts'
 import { AuthContext, readLocal, SessionContext, writeLocal, type Bootstrap, type Session } from '../lib/session.tsx'
 import { Spinner } from '../ui/index.tsx'
 import { Shell } from './Shell.tsx'
-import { SettingsLayout } from './Settings.tsx'
+import { SettingsLayout, SettingsOverview } from './Settings.tsx'
 import { Welcome } from './Welcome.tsx'
 import { appRoutes, publicRoutes, settingsRoutes } from './routes.tsx'
 import { InvitePage } from '../features/auth/Invite.tsx'
@@ -91,7 +91,7 @@ function Authed({ boot, refresh }: { boot: Bootstrap; refresh: () => void }) {
             {
               path: 'settings',
               element: <SettingsLayout />,
-              children: [{ index: true, element: <Navigate to="/settings/newsletter" replace /> }, ...settingsRoutes],
+              children: [{ index: true, element: <SettingsOverview /> }, ...settingsRoutes],
             },
             { path: '*', element: <Navigate to="/" replace /> },
           ],

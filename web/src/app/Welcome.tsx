@@ -34,14 +34,14 @@ export function Welcome() {
   }
 
   return (
-    <main className="flex min-h-full items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md">
+    <main className="flex min-h-full items-center justify-center bg-background px-4 py-10">
+      <div className="animate-enter w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
-          <Logo size={40} />
-          <h1 className="mt-4 text-xl font-semibold tracking-tight">{first ? 'Welcome to MailCorgi' : 'New newsletter'}</h1>
-          <p className="mt-1 text-sm text-fg-3">{first ? 'Create your first newsletter to get started.' : 'Each newsletter has its own list, archive and settings.'}</p>
+          <Logo size={36} />
+          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-foreground">{first ? 'Welcome to MailCorgi' : 'New newsletter'}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{first ? 'Create your first newsletter to get started.' : 'Each newsletter has its own list, archive and settings.'}</p>
         </div>
-        <form onSubmit={submit} className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-6 shadow-card">
+        <form onSubmit={submit} className="flex flex-col gap-4 rounded-xl bg-card p-6 shadow-border">
           {create.error && <Banner kind="danger">{create.error.message}</Banner>}
           <Field label="Name">{(id) => <Input id={id} required autoFocus maxLength={120} placeholder="The Weekly Corgi" value={name} onChange={(e) => setName(e.target.value)} />}</Field>
           <Field label="Web address" hint={`${boot.appUrl}/n/${finalSlug || '…'}`}>
@@ -62,7 +62,7 @@ export function Welcome() {
             Create newsletter
           </Button>
           {!first && (
-            <Link to="/" className="text-center text-[13px] text-fg-3 hover:text-fg">
+            <Link to="/" className="text-center text-[13px] text-muted-foreground hover:text-foreground">
               Back
             </Link>
           )}

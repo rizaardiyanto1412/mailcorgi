@@ -2,6 +2,7 @@ import type { Feature } from './feature.ts'
 import { authFeature } from '../features/auth/index.tsx'
 import { statsFeature } from '../features/stats/index.tsx'
 import { campaignsFeature } from '../features/campaigns/index.tsx'
+import { automationsFeature } from '../features/automations/index.tsx'
 import { contactsFeature } from '../features/contacts/index.tsx'
 import { segmentsFeature } from '../features/segments/index.tsx'
 import { importsFeature } from '../features/imports/index.tsx'
@@ -16,6 +17,7 @@ import { accountsFeature } from '../features/accounts/index.tsx'
 import { billingFeature } from '../features/billing/index.tsx'
 import { adminFeature } from '../features/admin/index.tsx'
 import { docsFeature } from '../features/docs/index.tsx'
+import { helpFeature } from '../features/help/index.tsx'
 import { notificationsFeature } from '../features/notifications/index.tsx'
 import { designFeature } from '../features/design/index.tsx'
 import { renderFeature } from '../features/render/index.tsx'
@@ -32,6 +34,7 @@ export const features: Feature[] = [
   authFeature,
   statsFeature,
   campaignsFeature,
+  automationsFeature,
   contactsFeature,
   segmentsFeature,
   importsFeature,
@@ -46,6 +49,7 @@ export const features: Feature[] = [
   billingFeature,
   adminFeature,
   docsFeature,
+  helpFeature,
   notificationsFeature,
   renderFeature,
   designFeature,
